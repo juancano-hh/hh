@@ -2509,7 +2509,7 @@
                     }
                     const periodoSiguiente = fila[1] ? String(fila[1]).trim() : '';
                     const tipoClaseCal = (modalidadCalculada === 'SA' || modalidadCalculada === 'DO') ? 'sabado' : 'entre-semana';
-                    const volumenInfo = fila[30] ? String(fila[30]).trim().toUpperCase() : '';
+                    const volumenInfo = fila[31] ? String(fila[31]).trim().toUpperCase() : '';
                     const estatusPagoRaw = fila[2] ? String(fila[2]).trim() : '';
                     const tieneR = estatusPagoRaw.toUpperCase() === 'R';
                     const codigoClaseLayout = fila[12] ? String(fila[12]).trim() : '';
@@ -2633,7 +2633,7 @@
                         }
 
                         const tipoClaseCal = (modalidadCalculada === 'SA' || modalidadCalculada === 'DO') ? 'sabado' : 'entre-semana';
-                        const volumenInfo = fila[30] ? String(fila[30]).trim().toUpperCase() : '';
+                        const volumenInfo = fila[31] ? String(fila[31]).trim().toUpperCase() : '';
                         const codigoClaseLayout = fila[12] ? String(fila[12]).trim() : '';
                         const crnLayout = fila[17] ? String(fila[17]).trim() : '';
 
@@ -3031,12 +3031,23 @@
             return false;
         }
 
-        // Nivel base para la barra y cálculo de cotización: si el alumno es de LAYOUT y ya tiene estatus PAGADO (R),
-        // ya pagó su siguiente nivel, por lo que para cotizar cuenta como nivelActual + 1.
-        // Para Ns (esHojaVentas) y LAYPASADO (esLayPasado / esPrimerMes) se mantiene su nivelActual normal.
+        // Nivel base para la barra y cálculo de cotización:
+        // 1. Si el alumno tiene cursos pagados por volumen (ej. "6 DE 7 (11)"), se basa en ese nivel máximo pagado (11).
+        // 2. Si el alumno es de LAYOUT y ya tiene estatus PAGADO (R), ya pagó su siguiente nivel, por lo que cuenta como nivelActual + 1.
+        // 3. Para Ns (esHojaVentas) y LAYPASADO (esLayPasado / esPrimerMes) sin volumen se mantiene su nivelActual normal.
         function obtenerNivelBaseCotizacion(alumno) {
             if (!alumno) return 1;
             const nivel = Number(alumno.nivelActual) || 0;
+            if (alumno.volumen && alumno.volumen.includes(" DE ")) {
+                const partesVol = alumno.volumen.split(" DE ");
+                const currentCourse = parseInt(partesVol[0].trim(), 10);
+                const totalCourses = parseInt(partesVol[1].trim(), 10);
+                if (!isNaN(currentCourse) && !isNaN(totalCourses) && currentCourse <= totalCourses) {
+                    const cursosRestantes = totalCourses - currentCourse;
+                    const maxNivelPagado = nivel + cursosRestantes + 1;
+                    return Math.min(24, maxNivelPagado);
+                }
+            }
             if (!alumno.esLayPasado && !alumno.esPrimerMes && !alumno.esHojaVentas && alumnoTieneCursoPagado(alumno)) {
                 return Math.min(24, nivel + 1);
             }
