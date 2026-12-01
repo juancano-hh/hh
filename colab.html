@@ -2509,7 +2509,7 @@
                     }
                     const periodoSiguiente = fila[1] ? String(fila[1]).trim() : '';
                     const tipoClaseCal = (modalidadCalculada === 'SA' || modalidadCalculada === 'DO') ? 'sabado' : 'entre-semana';
-                    const volumenInfo = fila[30] ? String(fila[30]).trim().toUpperCase() : '';
+                    const volumenInfo = fila[31] ? String(fila[31]).trim().toUpperCase() : '';
                     const estatusPagoRaw = fila[2] ? String(fila[2]).trim() : '';
                     const tieneR = estatusPagoRaw.toUpperCase() === 'R';
                     const codigoClaseLayout = fila[12] ? String(fila[12]).trim() : '';
@@ -2633,7 +2633,7 @@
                         }
 
                         const tipoClaseCal = (modalidadCalculada === 'SA' || modalidadCalculada === 'DO') ? 'sabado' : 'entre-semana';
-                        const volumenInfo = fila[30] ? String(fila[30]).trim().toUpperCase() : '';
+                        const volumenInfo = fila[31] ? String(fila[31]).trim().toUpperCase() : '';
                         const codigoClaseLayout = fila[12] ? String(fila[12]).trim() : '';
                         const crnLayout = fila[17] ? String(fila[17]).trim() : '';
 
