@@ -502,10 +502,6 @@
                             <span class="text-xl">🔎</span>
                             <span class="text-left leading-tight">Buscador CRN</span>
                         </button>
-                        <button onclick="abrirModalPasswordDashboard()" class="flex items-center gap-2.5 p-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs rounded-xl border border-indigo-200 transition-all duration-200 shadow-sm hover:shadow hover:-translate-y-0.5">
-                            <span class="text-xl">📈</span>
-                            <span class="text-left leading-tight">Dashboard</span>
-                        </button>
                         <button onclick="abrirCalculadoraManual()" class="flex items-center gap-2.5 p-3 bg-green-50 hover:bg-green-100 text-green-700 font-bold text-xs rounded-xl border border-green-200 transition-all duration-200 shadow-sm hover:shadow hover:-translate-y-0.5">
                             <span class="text-xl">🧮</span>
                             <span class="text-left leading-tight">Calculadora de Pagos</span>
@@ -1202,17 +1198,17 @@
                     <div class="flex items-center justify-between mb-1.5">
                         <label class="text-xs font-bold text-gray-700">Temas de Gramática a revisar</label>
                         <span id="eh-contador-temas" class="text-[11px] font-bold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full border border-gray-200">
-                            0 de 2 temas seleccionados
+                            0 de 1 tema seleccionado
                         </span>
                     </div>
                     <p class="text-[11px] text-gray-500 mb-2">
-                        Se pueden revisar 1 o máximo 2 temas en la misma fecha.
+                        Se puede revisar máximo 1 tema por sesión.
                     </p>
                     <div id="eh-temas-container" class="max-h-60 overflow-y-auto p-2 bg-gray-50 border border-gray-200 rounded-xl space-y-2">
                         <!-- Unidades y temas inyectados por JS -->
                     </div>
                     <p id="eh-temas-alerta" class="text-xs text-amber-700 bg-amber-50 border border-amber-200 p-2 rounded-lg mt-2 hidden">
-                        ⚠️ Ya has seleccionado el máximo permitido de 2 temas. Si necesitas más temas deberás agendar otra sesión.
+                        ⚠️ Ya has seleccionado el máximo permitido de 1 tema. Si necesitas más temas deberás agendar otra sesión.
                     </p>
                 </div>
 
@@ -5972,6 +5968,7 @@
                 clearTimeout(timeoutSeguridad);
                 if (btn) { btn.innerText = 'Buscar'; btn.disabled = false; }
                 console.log('✅ Datos listos.');
+                verificarAccesoOcultoDashboard();
             });
             cargarLibros();
             cargarPromosVolumen();
@@ -7850,7 +7847,7 @@
             const tema = chk.value;
             const alerta = document.getElementById('eh-temas-alerta');
             if (chk.checked) {
-                if (temasSeleccionadosEH.length >= 2) {
+                if (temasSeleccionadosEH.length >= 1) {
                     chk.checked = false;
                     if (alerta) alerta.classList.remove('hidden');
                     return;
@@ -7871,7 +7868,7 @@
 
         function actualizarEstadoCheckboxes() {
             const checkboxes = document.querySelectorAll('.eh-chk-tema');
-            const maxAlcanzado = temasSeleccionadosEH.length >= 2;
+            const maxAlcanzado = temasSeleccionadosEH.length >= 1;
             checkboxes.forEach(c => {
                 if (!c.checked) {
                     c.disabled = maxAlcanzado;
@@ -7893,11 +7890,9 @@
             const contador = document.getElementById('eh-contador-temas');
             if (!contador) return;
             const count = temasSeleccionadosEH.length;
-            contador.textContent = `${count} de 2 temas seleccionados`;
-            if (count === 2) {
+            contador.textContent = `${count} de 1 tema seleccionado`;
+            if (count === 1) {
                 contador.className = 'text-[11px] font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-300';
-            } else if (count === 1) {
-                contador.className = 'text-[11px] font-bold text-blue-800 bg-blue-100 px-2.5 py-0.5 rounded-full border border-blue-300';
             } else {
                 contador.className = 'text-[11px] font-bold text-gray-500 bg-gray-100 px-2.5 py-0.5 rounded-full border border-gray-200';
             }
@@ -10121,7 +10116,17 @@
             document.getElementById('main-container').classList.remove('hidden');
             document.body.classList.add('items-center');
             document.body.classList.remove('items-start');
+            if (window.location.hash.toLowerCase() === '#dash') {
+                history.replaceState(null, '', window.location.pathname + window.location.search);
+            }
         }
+
+        function verificarAccesoOcultoDashboard() {
+            if (window.location.hash.toLowerCase() === '#dash') {
+                abrirModalPasswordDashboard();
+            }
+        }
+        window.addEventListener('hashchange', verificarAccesoOcultoDashboard);
 
         function agruparAlumnosDashboard() {
             let kpis = { granTotal: 0, total: 0, r: 0, seguimiento: 0, promesas: 0, bajas: 0, transLlega: 0, transSale: 0, rec: 0 };
