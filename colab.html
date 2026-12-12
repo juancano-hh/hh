@@ -2517,7 +2517,7 @@
                         modalidad: modalidadTexto, programaTexto: programaTexto, programaNombre: programaNombre, programaRaw: programaRaw,
                         prefijoMod: modalidadCalculada, programa: programaCalculado, nivelActual: nivelActual,
                         cursoVisual: textoCursoVisualizado, horario: horarioTexto, beca: becaVal,
-                        cargoServicio: tieneServicio ? 90 : 0,
+                        cargoServicio: (tieneServicio && !esBeca90(becaVal)) ? 90 : 0,
                         periodoSiguiente: periodoSiguiente,
                         tipoClaseCal: tipoClaseCal,
                         volumen: volumenInfo,
@@ -2640,7 +2640,7 @@
                             modalidad: modalidadTexto, programaTexto: programaTexto, programaNombre: programaNombre, programaRaw: programaRaw,
                             prefijoMod: modalidadCalculada, programa: programaCalculado, nivelActual: nivelActual,
                             cursoVisual: textoCursoVisualizado, horario: horarioTexto, beca: becaVal,
-                            cargoServicio: tieneServicio ? 90 : 0,
+                            cargoServicio: (tieneServicio && !esBeca90(becaVal)) ? 90 : 0,
                             periodoSiguiente: periodo,
                             tipoClaseCal: tipoClaseCal,
                             volumen: volumenInfo,
@@ -3048,6 +3048,17 @@
                 return Math.min(24, nivel + 1);
             }
             return nivel;
+        }
+
+        function esBeca90(porcentajeOBeca) {
+            const val = Number(porcentajeOBeca) || 0;
+            const pct = val <= 1 ? Math.round(val * 100) : Math.round(val);
+            return pct === 90;
+        }
+
+        function calcularPrecioUnitarioCurso(precioBase, descuentoDecimal) {
+            if (esBeca90(descuentoDecimal)) return 354;
+            return Math.round(precioBase * (1 - descuentoDecimal));
         }
 
         // Obtiene la información del próximo período y fechas de pago para un alumno
@@ -4491,10 +4502,16 @@
             document.getElementById('libro-toggle').checked = true;
             librosSeleccionadosIndices = []; ultimosLibrosClave = "";
             
-            const reqServ = (alumnoActual.cargoServicio > 0);
-            document.getElementById('servicio-toggle').checked = reqServ;
+            const esBeca90Alumno = alumnoActual && esBeca90(alumnoActual.beca);
+            const reqServ = !esBeca90Alumno && (alumnoActual.cargoServicio > 0);
+            const toggleServEl = document.getElementById('servicio-toggle');
+            toggleServEl.checked = reqServ;
+            toggleServEl.disabled = esBeca90Alumno;
             const statusEl = document.getElementById('servicio-status');
-            if (reqServ) {
+            if (esBeca90Alumno) {
+                statusEl.innerText = "ESTADO EN SISTEMA: EXENTO (BECA 90%)";
+                statusEl.className = "text-[10px] font-bold mt-1 text-green-600";
+            } else if (reqServ) {
                 statusEl.innerText = "ESTADO EN SISTEMA: REQUIERE COBRO";
                 statusEl.className = "text-[10px] font-bold mt-1 text-red-600";
             } else {
@@ -4568,8 +4585,6 @@
             const llaveAlta = `${alumnoActual.prefijoMod}${alumnoActual.programa}21`;
             let precioBaseBajo = tablaPrecios[llaveBaja] || 0;
             let precioBaseAlto = tablaPrecios[llaveAlta] || 0;
-            const toggleServicio = document.getElementById('servicio-toggle');
-            let extraServicio = (toggleServicio && toggleServicio.checked) ? 90 : 0;
             if (precioBaseBajo === 0) console.warn(`Precio no encontrado para ${llaveBaja}`);
             if (precioBaseAlto === 0) console.warn(`Precio no encontrado para ${llaveAlta}`);
             const hoy = new Date(); hoy.setHours(0,0,0,0);
@@ -4676,8 +4691,12 @@
 
             if (fechaTexto) { fechaVigenciaSpan.innerText = fechaTexto; fechaVigenciaSpan.classList.remove('hidden'); }
             else { fechaVigenciaSpan.classList.add('hidden'); }
-            const unitarioDescBajoSinServ = Math.round(precioBaseBajo * (1 - descuentoAplicar));
-            const unitarioDescAltoSinServ = Math.round(precioBaseAlto * (1 - descuentoAplicar));
+            const esDescuento90 = esBeca90(descuentoAplicar) || (alumnoActual && esBeca90(alumnoActual.beca));
+            const toggleServicio = document.getElementById('servicio-toggle');
+            if (toggleServicio && esDescuento90) toggleServicio.checked = false;
+            let extraServicio = (!esDescuento90 && toggleServicio && toggleServicio.checked) ? 90 : 0;
+            const unitarioDescBajoSinServ = calcularPrecioUnitarioCurso(precioBaseBajo, descuentoAplicar);
+            const unitarioDescAltoSinServ = calcularPrecioUnitarioCurso(precioBaseAlto, descuentoAplicar);
             const totalCursosSinServicio  = cantCursos > 0 ? ((unitarioDescBajoSinServ * cursosBajos) + (unitarioDescAltoSinServ * cursosAltos)) : 0;
             const cursosParaLibro = Math.max(1, cantCursos);
             const librosData = calcularLibrosNecesarios(nivelActual, alumnoActual.programaNombre, cursosParaLibro);
@@ -4792,9 +4811,9 @@
             const filaBeca = document.getElementById('fila-beca');
             if (alumnoActual && alumnoActual.beca > 0) {
                 filaBeca.classList.remove('hidden');
-                const pBecaSinServ = primerEsAlto ? (precioBaseAlto * (1 - alumnoActual.beca)) : (precioBaseBajo * (1 - alumnoActual.beca));
-                const unitarioBecaSin = Math.round(pBecaSinServ);
-                const unitarioBecaCon = unitarioBecaSin + 90;
+                const esAlumnoBeca90 = esBeca90(alumnoActual.beca);
+                const unitarioBecaSin = calcularPrecioUnitarioCurso(primerEsAlto ? precioBaseAlto : precioBaseBajo, alumnoActual.beca);
+                const unitarioBecaCon = esAlumnoBeca90 ? unitarioBecaSin : (unitarioBecaSin + 90);
                 const becaPct = Math.round(alumnoActual.beca * 100);
                 let textoVencida = "";
                 if (!becaBaseVigente) {
@@ -5635,8 +5654,9 @@
             localStorage.setItem('ultimo_indice_wa', indiceSiguiente);
             const numeroDestino = NUMEROS_ATENCION[indiceSiguiente];
             const cantCursos = parseInt(document.getElementById('cursos-slider').value);
+            const esDesc90 = esBeca90(porcentajeDescuentoActual) || (alumnoActual && esBeca90(alumnoActual.beca));
             const toggleServicio = document.getElementById('servicio-toggle');
-            const extraServicio = (toggleServicio && toggleServicio.checked) ? 90 : 0;
+            const extraServicio = (!esDesc90 && toggleServicio && toggleServicio.checked) ? 90 : 0;
             const totalExtras = (typeof productosExtra !== 'undefined') ? productosExtra.reduce((sum, p) => sum + (parseFloat(p.precio) || 0), 0) : 0;
             const subtotal = totalConDescuentoSinServicio + totalListaLibrosFinal + totalExtras;
             const totalFinal = extraServicio > 0 ? subtotal + (extraServicio * cantCursos) : subtotal;
@@ -8113,7 +8133,8 @@
             const valSlider = parseInt(document.getElementById('cursos-slider').value);
             const cantCursos = isNaN(valSlider) ? 0 : Math.max(0, valSlider);
             const toggleServicio = document.getElementById('servicio-toggle');
-            const extraServicio = (toggleServicio && toggleServicio.checked) ? 90 : 0;
+            const esDesc90 = esBeca90(porcentajeDescuentoActual) || (alumnoActual && esBeca90(alumnoActual.beca));
+            const extraServicio = (!esDesc90 && toggleServicio && toggleServicio.checked) ? 90 : 0;
             
             const nivelActual = obtenerNivelBaseCotizacion(alumnoActual);
             const primerNivel = nivelActual + 1;
@@ -8144,8 +8165,8 @@
             }
             
             let descStr = (porcentajeDescuentoActual > 0) ? ` (Dto. ${porcentajeDescuentoActual}%${promoMotivo})` : '';
-            const montoBajos = Math.round(precioBaseBajo * (1 - porcentajeDescuentoActual/100)) + extraServicio;
-            const montoAltos = Math.round(precioBaseAlto * (1 - porcentajeDescuentoActual/100)) + extraServicio;
+            const montoBajos = calcularPrecioUnitarioCurso(precioBaseBajo, porcentajeDescuentoActual / 100) + extraServicio;
+            const montoAltos = calcularPrecioUnitarioCurso(precioBaseAlto, porcentajeDescuentoActual / 100) + extraServicio;
             
             let totalGeneral = 0;
             
@@ -8476,7 +8497,8 @@
             const valSlider = parseInt(document.getElementById('cursos-slider').value);
             const cantCursos = isNaN(valSlider) ? 0 : Math.max(0, valSlider);
             const toggleServicio = document.getElementById('servicio-toggle');
-            const extraServicio = (toggleServicio && toggleServicio.checked) ? 90 : 0;
+            const esDesc90 = esBeca90(porcentajeDescuentoActual) || (alumnoActual && esBeca90(alumnoActual.beca));
+            const extraServicio = (!esDesc90 && toggleServicio && toggleServicio.checked) ? 90 : 0;
             
             const nivelActual = obtenerNivelBaseCotizacion(alumnoActual);
             const primerNivel = nivelActual + 1;
@@ -8494,8 +8516,8 @@
             const precioBaseBajo = tablaPrecios[llaveBaja] || 0;
             const precioBaseAlto = tablaPrecios[llaveAlta] || 0;
             
-            const unitarioDescBajoSinServ = Math.round(precioBaseBajo * (1 - porcentajeDescuentoActual / 100));
-            const unitarioDescAltoSinServ = Math.round(precioBaseAlto * (1 - porcentajeDescuentoActual / 100));
+            const unitarioDescBajoSinServ = calcularPrecioUnitarioCurso(precioBaseBajo, porcentajeDescuentoActual / 100);
+            const unitarioDescAltoSinServ = calcularPrecioUnitarioCurso(precioBaseAlto, porcentajeDescuentoActual / 100);
             const montoCursosOriginal = cantCursos > 0 ? (((precioBaseBajo + extraServicio) * cursosBajos) + ((precioBaseAlto + extraServicio) * cursosAltos)) : 0;
             const montoCursosFinal = cantCursos > 0 ? (((unitarioDescBajoSinServ + extraServicio) * cursosBajos) + ((unitarioDescAltoSinServ + extraServicio) * cursosAltos)) : 0;
             const montoDescuento = montoCursosOriginal - montoCursosFinal;
@@ -10690,8 +10712,10 @@
             
             let becaInput = parseFloat(document.getElementById('calc-beca').value) || 0;
             const becaBase = becaInput / 100;
-            
-            const extraServicio = document.getElementById('calc-servicio').checked ? 90 : 0;
+            const esCalcBeca90 = esBeca90(becaBase);
+            const calcServicioEl = document.getElementById('calc-servicio');
+            if (calcServicioEl && esCalcBeca90) calcServicioEl.checked = false;
+            const extraServicio = (!esCalcBeca90 && calcServicioEl && calcServicioEl.checked) ? 90 : 0;
 
             let cursosBajos = 0, cursosAltos = 0;
             const primerNivel = curso;
@@ -10723,8 +10747,8 @@
                 etiquetaPromo = "Beca asignada";
             }
 
-            const unitarioDescBajoSinServ = Math.round(precioBaseBajo * (1 - descuentoAplicar));
-            const unitarioDescAltoSinServ = Math.round(precioBaseAlto * (1 - descuentoAplicar));
+            const unitarioDescBajoSinServ = calcularPrecioUnitarioCurso(precioBaseBajo, descuentoAplicar);
+            const unitarioDescAltoSinServ = calcularPrecioUnitarioCurso(precioBaseAlto, descuentoAplicar);
             
             const totalCursosConServicio = ((unitarioDescBajoSinServ + extraServicio) * cursosBajos) + ((unitarioDescAltoSinServ + extraServicio) * cursosAltos);
             
@@ -10742,9 +10766,8 @@
             const filaBeca = document.getElementById('calc-fila-beca');
             if (becaBase > 0) {
                 filaBeca.classList.remove('hidden');
-                const pBecaSinServ = primerEsAlto ? (precioBaseAlto * (1 - becaBase)) : (precioBaseBajo * (1 - becaBase));
-                const unitarioBecaSin = Math.round(pBecaSinServ);
-                const unitarioBecaCon = unitarioBecaSin + 90;
+                const unitarioBecaSin = calcularPrecioUnitarioCurso(primerEsAlto ? precioBaseAlto : precioBaseBajo, becaBase);
+                const unitarioBecaCon = esCalcBeca90 ? unitarioBecaSin : (unitarioBecaSin + 90);
                 const becaPct = Math.round(becaBase * 100);
                 
                 document.getElementById('calc-lbl-uni-beca-sin').innerText = `Precio de beca (${becaPct}%) sin servicio:`;
