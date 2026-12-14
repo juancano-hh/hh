@@ -3411,12 +3411,23 @@
                 const filas = json.table.rows;
                 promosVolumen = []; textoPromocionalF1 = ""; fechaVigenciaBecaBase = null; fechaLimiteMaximaVolumen = null; ajusteDiasSemanaDescuento = 0;
                 if (filas.length > 0 && filas[0].c && filas[0].c[5] && filas[0].c[5].v) textoPromocionalF1 = String(filas[0].c[5].v).trim();
-                // Leer ajuste de días de Semana de Descuento en D1 (puede venir en filas[0].c[3] o en cols[3].label)
-                if (filas.length > 0 && filas[0].c && !filas[0].c[0]?.v && filas[0].c[3]) {
-                    const rawD1 = (filas[0].c[3].v !== null && filas[0].c[3].v !== undefined) ? filas[0].c[3].v : filas[0].c[3].f;
-                    const parsedD1 = parseInt(String(rawD1).trim(), 10);
-                    if (!isNaN(parsedD1)) ajusteDiasSemanaDescuento = parsedD1;
-                } else if (json.table.cols && json.table.cols[3] && json.table.cols[3].label) {
+                // Leer ajuste de días de Semana de Descuento (desde G1, o dentro de C1 ej. "SEMANA DE DESCUENTO 4", o D1)
+                if (filas.length > 0 && filas[0].c && !filas[0].c[0]?.v) {
+                    const c6 = filas[0].c[6];
+                    const c3 = filas[0].c[3];
+                    const c2 = filas[0].c[2];
+                    if (c6 && (c6.v !== null && c6.v !== undefined)) {
+                        const p6 = parseInt(String(c6.v).trim(), 10);
+                        if (!isNaN(p6)) ajusteDiasSemanaDescuento = p6;
+                    } else if (c3 && (c3.v !== null && c3.v !== undefined)) {
+                        const p3 = parseInt(String(c3.v).trim(), 10);
+                        if (!isNaN(p3)) ajusteDiasSemanaDescuento = p3;
+                    } else if (c2 && c2.v) {
+                        const mC2 = String(c2.v).match(/(-?\d+)\s*$/);
+                        if (mC2) ajusteDiasSemanaDescuento = parseInt(mC2[1], 10);
+                    }
+                }
+                if (ajusteDiasSemanaDescuento === 0 && json.table.cols && json.table.cols[3] && json.table.cols[3].label) {
                     const parsedLabel = parseInt(String(json.table.cols[3].label).trim(), 10);
                     if (!isNaN(parsedLabel)) ajusteDiasSemanaDescuento = parsedLabel;
                 }
@@ -4638,17 +4649,20 @@
                     }
                 } else {
                     // CASO B: Alumno que NO ha pagado su curso (estatus EN SEGUIMIENTO / pendiente / adeudo)
-                    // Solo tiene derecho a su beca si HOY está dentro de la Semana de Descuentos del Calendario
-                    // y el curso no ha terminado ya (no arrastra adeudo de curso pasado)
-                    const yaInicioProx = proximoCursoYaInicio(alumnoActual);
+                    // Conserva su beca si HOY está dentro de la Semana de Descuentos del Calendario
+                    // y su periodo pendiente no ha terminado ni venció su propia fecha límite de pago
+                    const periodoProx = alumnoActual.esLayPasado ? calSumarPeriodos(alumnoActual.periodoSiguiente, 1) : alumnoActual.periodoSiguiente;
+                    const datosProx = periodoProx ? obtenerDatosPeriodo(periodoProx) : null;
+                    const limitesProx = datosProx ? obtenerFechasLimitePago(datosProx, alumnoActual.programa || '04') : null;
+                    const adeudoPasado = (datosProx && datosProx.fin && hoy > datosProx.fin) || (limitesProx && limitesProx.finPago && hoy > limitesProx.finPago);
 
-                    if (semanaDescCal && semanaDescCal.estaVigente && !yaInicioProx) {
+                    if (semanaDescCal && semanaDescCal.estaVigente && !adeudoPasado) {
                         // Está a tiempo dentro de la semana de descuentos para pagar su curso
                         estaEnFechaDePago = true;
                         becaBaseVigente = alumnoActual.beca;
                         fechaVigenciaBeca = semanaDescCal.fin;
                     } else {
-                        // Ya pasó la semana de descuentos o el curso ya terminó y empezó el siguiente:
+                        // Ya pasó la semana de descuentos o el curso ya terminó / venció su fecha límite:
                         // Pierde el descuento de su beca (becaBaseVigente = 0)
                         becaBaseVigente = 0;
                         fechaVigenciaBeca = null;
@@ -6000,16 +6014,16 @@
                 cargarPeriodosCalendario(),
                 cargarHorariosRecuperacion(),
                 cargarSalones(),
-                cargarSesionesExtraHelp()
+                cargarSesionesExtraHelp(),
+                cargarLibros(),
+                cargarPromosVolumen(),
+                cargarPrecios()
             ]).then(() => {
                 clearTimeout(timeoutSeguridad);
                 if (btn) { btn.innerText = 'Buscar'; btn.disabled = false; }
                 console.log('✅ Datos listos.');
                 verificarAccesoOcultoDashboard();
             });
-            cargarLibros();
-            cargarPromosVolumen();
-            cargarPrecios();
         }
 
         // ==================== SALONES Y MAESTROS ====================
