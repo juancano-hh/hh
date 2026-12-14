@@ -2381,6 +2381,7 @@
         let tablaPrecios = {};
         let promosVolumen = [];
         let textoPromocionalF1 = "";
+        let ajusteDiasSemanaDescuento = 0;
         let fechaVigenciaBecaBase = null;
         let fechaLimiteMaximaVolumen = null;
         let librosMap = new Map();
@@ -2923,9 +2924,10 @@
             const ini = new Date(datos.inicio); // Usamos inicio original del CSV
             let inicioPago = new Date(ini);
             let finPago = new Date(ini);
-            // La Semana de Descuentos del calendario son los primeros 12 días del periodo (ej. 5 al 17 de octubre)
+            // La Semana de Descuentos del calendario son los primeros 12 días del periodo (+ ajuste en VOLUMEN D1)
+            const diasAjuste = (typeof ajusteDiasSemanaDescuento === 'number' && !isNaN(ajusteDiasSemanaDescuento)) ? ajusteDiasSemanaDescuento : 0;
             inicioPago.setDate(inicioPago.getDate() + 0);
-            finPago.setDate(finPago.getDate() + 12);
+            finPago.setDate(finPago.getDate() + 12 + diasAjuste);
             inicioPago.setHours(0, 0, 0, 0);
             finPago.setHours(23, 59, 59, 999);
             return { inicioPago, finPago };
@@ -3407,8 +3409,17 @@
                 const txt = await res.text();
                 const json = JSON.parse(txt.substring(47, txt.length - 2));
                 const filas = json.table.rows;
-                promosVolumen = []; textoPromocionalF1 = ""; fechaVigenciaBecaBase = null; fechaLimiteMaximaVolumen = null;
+                promosVolumen = []; textoPromocionalF1 = ""; fechaVigenciaBecaBase = null; fechaLimiteMaximaVolumen = null; ajusteDiasSemanaDescuento = 0;
                 if (filas.length > 0 && filas[0].c && filas[0].c[5] && filas[0].c[5].v) textoPromocionalF1 = String(filas[0].c[5].v).trim();
+                // Leer ajuste de días de Semana de Descuento en D1 (puede venir en filas[0].c[3] o en cols[3].label)
+                if (filas.length > 0 && filas[0].c && !filas[0].c[0]?.v && filas[0].c[3]) {
+                    const rawD1 = (filas[0].c[3].v !== null && filas[0].c[3].v !== undefined) ? filas[0].c[3].v : filas[0].c[3].f;
+                    const parsedD1 = parseInt(String(rawD1).trim(), 10);
+                    if (!isNaN(parsedD1)) ajusteDiasSemanaDescuento = parsedD1;
+                } else if (json.table.cols && json.table.cols[3] && json.table.cols[3].label) {
+                    const parsedLabel = parseInt(String(json.table.cols[3].label).trim(), 10);
+                    if (!isNaN(parsedLabel)) ajusteDiasSemanaDescuento = parsedLabel;
+                }
                 for (let i = 0; i < filas.length; i++) {
                     const fila = filas[i];
                     if (!fila.c || fila.c.length < 4) continue;
@@ -4599,7 +4610,13 @@
             const semanaDescCal = obtenerSemanaDescuentoCalendario(alumnoActual);
 
             if (alumnoActual.beca > 0) {
-                if (tieneCursoPagado) {
+                if (esBeca90(alumnoActual.beca)) {
+                    // Las becas del 90% nunca vencen aunque pase la semana de pago
+                    estaEnFechaDePago = true;
+                    esAdelantoPago = tieneCursoPagado;
+                    becaBaseVigente = alumnoActual.beca;
+                    fechaVigenciaBeca = null;
+                } else if (tieneCursoPagado) {
                     // CASO A: Alumno con curso actual PAGADO (estatus R / PAGADO)
                     // No debe nada; está adelantando pago de su próximo curso y SÍ conserva su beca base
                     esAdelantoPago = true;
