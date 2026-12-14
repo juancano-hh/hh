@@ -3412,7 +3412,7 @@
                 promosVolumen = []; textoPromocionalF1 = ""; fechaVigenciaBecaBase = null; fechaLimiteMaximaVolumen = null; ajusteDiasSemanaDescuento = 0;
                 if (filas.length > 0 && filas[0].c && filas[0].c[5] && filas[0].c[5].v) textoPromocionalF1 = String(filas[0].c[5].v).trim();
                 // Leer ajuste de días de Semana de Descuento (desde G1, o dentro de C1 ej. "SEMANA DE DESCUENTO 4", o D1)
-                if (filas.length > 0 && filas[0].c && !filas[0].c[0]?.v) {
+                if (filas.length > 0 && filas[0].c) {
                     const c6 = filas[0].c[6];
                     const c3 = filas[0].c[3];
                     const c2 = filas[0].c[2];
@@ -3427,8 +3427,11 @@
                         if (mC2) ajusteDiasSemanaDescuento = parseInt(mC2[1], 10);
                     }
                 }
-                if (ajusteDiasSemanaDescuento === 0 && json.table.cols && json.table.cols[3] && json.table.cols[3].label) {
-                    const parsedLabel = parseInt(String(json.table.cols[3].label).trim(), 10);
+                if (ajusteDiasSemanaDescuento === 0 && json.table.cols) {
+                    const col6 = json.table.cols[6];
+                    const col3 = json.table.cols[3];
+                    const lblRaw = (col6 && col6.label) ? col6.label : (col3 && col3.label ? col3.label : '');
+                    const parsedLabel = parseInt(String(lblRaw).trim(), 10);
                     if (!isNaN(parsedLabel)) ajusteDiasSemanaDescuento = parsedLabel;
                 }
                 for (let i = 0; i < filas.length; i++) {
