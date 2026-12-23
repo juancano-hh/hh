@@ -5857,30 +5857,33 @@
                 tituloFinal = `${nombreAlumno} · ${tituloFinal}`;
             }
             document.getElementById('cal-subtitulo').innerText = tituloFinal;
-            const filtrados = filtrarPeriodosModal(modalidad, filtroMes);
+            const anioCalendario = 2027;
+            const filtrados = filtrarPeriodosModal(modalidad, filtroMes, anioCalendario);
             const hoyStr = new Date().toLocaleDateString('es-MX',{day:'2-digit',month:'2-digit',year:'numeric'});
-            document.getElementById('cal-info-bar').innerHTML = `${filtrados.length} períodos · Hoy: ${hoyStr}`;
+            document.getElementById('cal-info-bar').innerHTML = `Calendario ${anioCalendario} · ${filtrados.length} períodos · Hoy: ${hoyStr}`;
             const grid = document.getElementById('cal-grid');
             grid.innerHTML = '';
             for (let mes = 0; mes < 12; mes++) {
-                grid.appendChild(generarMesModal(mes, 2026, filtrados, modalidad, tipoClase));
+                grid.appendChild(generarMesModal(mes, anioCalendario, filtrados, modalidad, tipoClase));
             }
             
             // Sync to client
             sendClientMsg('MODAL_CALENDARIO', {
                 show: true,
-                title: 'Calendario ' + (modalidad === '04' ? 'Adultos' : 'Kids / Teens'),
+                title: `Calendario ${anioCalendario} ` + (modalidad === '04' ? 'Adultos' : 'Kids / Teens'),
                 subtitle: tituloFinal,
                 leyendaHtml: document.querySelector('.cal-leyenda').innerHTML,
                 gridHtml: grid.innerHTML
             });
         }
 
-        function filtrarPeriodosModal(modalidad, filtroMes) {
+        function filtrarPeriodosModal(modalidad, filtroMes, anio = 2027) {
             return periodosCalendario.filter(item => {
                 const p = item.periodo;
                 if (!p || p.length < 6) return false;
                 if (p.substring(2, 4) !== modalidad) return false;
+                const enAnio = (item.inicio && item.inicio.getFullYear() === anio) || (item.fin && item.fin.getFullYear() === anio);
+                if (!enAnio) return false;
                 if (modalidad === '08') {
                     const mesNum = parseInt(p.substring(4, 6), 10);
                     const esPar = mesNum % 2 === 0;
